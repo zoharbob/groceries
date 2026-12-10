@@ -17,6 +17,18 @@ Then open http://localhost:3000. Other people on your network can use `http://<y
 
 The page checks for other people's changes every 5 seconds.
 
+## Change log
+
+The server prints one line for every change to the list:
+
+```
+2026-12-10T08:45:00.000Z [ADDED]     "Milk" × 2
+2026-12-10T08:46:00.000Z [MODIFIED]  "Milk" × 2 -> "Oat milk" × 3
+2026-12-10T08:47:00.000Z [REMOVED]   "Oat milk" × 3
+```
+
+On Railway, these appear in the service's deploy logs.
+
 ## Settings
 
 - `PORT`: the port to listen on (default `3000`)

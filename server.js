@@ -41,6 +41,15 @@ function clean(input, existing = {}) {
   return item;
 }
 
+// One line per change, e.g.
+// 2026-12-10T08:45:00.000Z [ADDED]    "Milk" × 2
+// 2026-12-10T08:46:00.000Z [MODIFIED] "Milk" × 2 -> "Oat milk" × 3
+// 2026-12-10T08:47:00.000Z [REMOVED]  "Oat milk" × 3
+function logChange(action, ...parts) {
+  console.log(`${new Date().toISOString()} [${action}]`.padEnd(36), parts.join(' -> '));
+}
+const describe = (item) => `${JSON.stringify(item.name)} × ${item.quantity}`;
+
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(body === undefined ? '' : JSON.stringify(body));
@@ -84,6 +93,7 @@ const server = http.createServer(async (req, res) => {
     const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: 1 });
     if (!item.name) return send(res, 400, { error: 'Name is required' });
     items.push(item);
+    logChange('ADDED', describe(item));
     save(items);
     return send(res, 201, item);
   }
@@ -94,13 +104,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'PUT') {
     const item = clean(body, items[index]);
     if (!item.name) return send(res, 400, { error: 'Name is required' });
+    const before = items[index];
     items[index] = item;
+    if (describe(before) !== describe(item)) logChange('MODIFIED', describe(before), describe(item));
     save(items);
     return send(res, 200, item);
   }
 
   if (req.method === 'DELETE') {
-    items.splice(index, 1);
+    const [removed] = items.splice(index, 1);
+    logChange('REMOVED', describe(removed));
     save(items);
     return send(res, 204);
   }
