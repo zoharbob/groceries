@@ -42,11 +42,19 @@ function clean(input, existing = {}) {
 }
 
 // One line per change, e.g.
-// 2026-12-10T08:45:00.000Z [ADDED]    "Milk" × 2
-// 2026-12-10T08:46:00.000Z [MODIFIED] "Milk" × 2 -> "Oat milk" × 3
-// 2026-12-10T08:47:00.000Z [REMOVED]  "Oat milk" × 3
+// 2026-12-10 10:45:00 [ADDED]     "Milk" × 2
+// 2026-12-10 10:46:00 [MODIFIED]  "Milk" × 2 -> "Oat milk" × 3
+// 2026-12-10 10:47:00 [REMOVED]   "Oat milk" × 3
+// Times are shown in Israel time by default; set LOG_TIMEZONE to change it.
+const LOG_TIMEZONE = process.env.LOG_TIMEZONE || 'Asia/Jerusalem';
+const timeFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: LOG_TIMEZONE,
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+  hourCycle: 'h23',
+});
 function logChange(action, ...parts) {
-  console.log(`${new Date().toISOString()} [${action}]`.padEnd(36), parts.join(' -> '));
+  console.log(`${timeFormat.format(new Date())} [${action}]`.padEnd(30), parts.join(' -> '));
 }
 const describe = (item) => `${JSON.stringify(item.name)} × ${item.quantity}`;
 
@@ -124,4 +132,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Shopping list running at http://localhost:${PORT}`);
   console.log(`Saving to ${DATA_FILE}`);
+  console.log(`Change log times are in ${LOG_TIMEZONE}`);
 });

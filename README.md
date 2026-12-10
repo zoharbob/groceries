@@ -22,10 +22,12 @@ The page checks for other people's changes every 5 seconds.
 The server prints one line for every change to the list:
 
 ```
-2026-12-10T08:45:00.000Z [ADDED]     "Milk" × 2
-2026-12-10T08:46:00.000Z [MODIFIED]  "Milk" × 2 -> "Oat milk" × 3
-2026-12-10T08:47:00.000Z [REMOVED]   "Oat milk" × 3
+2026-12-10 10:45:00 [ADDED]     "Milk" × 2
+2026-12-10 10:46:00 [MODIFIED]  "Milk" × 2 -> "Oat milk" × 3
+2026-12-10 10:47:00 [REMOVED]   "Oat milk" × 3
 ```
+
+Times are in Israel time (`Asia/Jerusalem`), including daylight saving.
 
 On Railway, these appear in the service's deploy logs.
 
@@ -33,6 +35,7 @@ On Railway, these appear in the service's deploy logs.
 
 - `PORT`: the port to listen on (default `3000`)
 - `DATA_FILE`: where to save the list (default `groceries.json`)
+- `LOG_TIMEZONE`: time zone for the change log (default `Asia/Jerusalem`)
 
 ## The JSON file
 
