@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping list</title>
+  <style>
+    :root {
+      --bg: #f6f7f4; --card: #fff; --text: #1f2a1f; --muted: #6b766b;
+      --line: #e2e6e0; --accent: #2f7d4f; --danger: #b3261e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #141814; --card: #1d221d; --text: #e7ece6; --muted: #9aa69a; --line: #2f362f; --accent: #5fbf85; --danger: #f2827a; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
+    form.add { display: flex; gap: 8px; margin-bottom: 16px; }
+    input[type=text] {
+      font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+      border-radius: 8px; padding: 10px 12px; min-width: 0;
+    }
+    input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .add .name { flex: 1; }
+    .add .qty { width: 90px; }
+    button {
+      font: inherit; border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer;
+      background: var(--accent); color: #fff;
+    }
+    button.ghost { background: transparent; color: var(--muted); padding: 6px 8px; }
+    button.ghost:hover { color: var(--text); background: var(--line); }
+    button.ghost.del:hover { color: var(--danger); }
+    ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+    li:first-child { border-top: 0; }
+    li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+    .label { flex: 1; min-width: 0; cursor: text; }
+    .label .n { word-break: break-word; }
+    .label .q { color: var(--muted); font-size: .9rem; margin-left: 6px; }
+    li.bought .n { text-decoration: line-through; color: var(--muted); }
+    li.editing .name { flex: 1; }
+    li.editing .qty { width: 80px; }
+    li input[type=text] { padding: 6px 8px; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); border-top: 0; display: block; }
+    footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
+    .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Shopping list</h1>
+  <p class="sub">Click an item to edit it. Changes are saved for everyone.</p>
+
+  <form class="add" id="addForm">
+    <input type="text" class="name" id="newName" placeholder="Add an item, e.g. Milk" required maxlength="100" autocomplete="off">
+    <input type="text" class="qty" id="newQty" placeholder="Qty" maxlength="30" autocomplete="off">
+    <button type="submit">Add</button>
+  </form>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <span id="count"></span>
+    <button class="ghost" id="clearBought" hidden>Clear bought items</button>
+  </footer>
+  <p class="error" id="error"></p>
+</main>
+
+<script>
+  const listEl = document.getElementById('list');
+  const errorEl = document.getElementById('error');
+  let items = [];
+  let editingId = null;
+
+  async function api(method, path = '', body) {
+    const res = await fetch('/api/items' + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) {
+      const msg = (await res.json().catch(() => ({}))).error || res.statusText;
+      throw new Error(msg);
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  function showError(e) {
+    errorEl.textContent = e ? 'Could not save: ' + e.message : '';
+  }
+
+  async function refresh() {
+    if (editingId) return; // don't overwrite what someone is typing
+    try {
+      items = await api('GET');
+      render();
+      showError(null);
+    } catch (e) { showError(e); }
+  }
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  function render() {
+    listEl.replaceChildren();
+    if (!items.length) {
+      listEl.append(el('li', { className: 'empty', textContent: 'The list is empty. Add something above.' }));
+    }
+    // Items still to buy first, bought ones at the bottom.
+    const sorted = [...items].sort((a, b) => a.bought - b.bought);
+    for (const item of sorted) listEl.append(item.id === editingId ? editRow(item) : viewRow(item));
+
+    const left = items.filter((i) => !i.bought).length;
+    document.getElementById('count').textContent = items.length ? `${left} of ${items.length} left to buy` : '';
+    document.getElementById('clearBought').hidden = left === items.length;
+  }
+
+  function viewRow(item) {
+    const check = el('input', { type: 'checkbox', checked: item.bought, title: 'Mark as bought' });
+    check.onchange = () => update(item, { bought: check.checked });
+
+    const label = el('div', { className: 'label', title: 'Click to edit' },
+      el('span', { className: 'n', textContent: item.name }),
+      item.quantity ? el('span', { className: 'q', textContent: item.quantity }) : '');
+    label.onclick = () => { editingId = item.id; render(); };
+
+    const del = el('button', { className: 'ghost del', textContent: '✕', title: 'Remove' });
+    del.setAttribute('aria-label', 'Remove ' + item.name);
+    del.onclick = () => remove(item);
+
+    return el('li', { className: item.bought ? 'bought' : '' }, check, label, del);
+  }
+
+  function editRow(item) {
+    const name = el('input', { type: 'text', className: 'name', value: item.name, maxLength: 100 });
+    const qty = el('input', { type: 'text', className: 'qty', value: item.quantity || '', placeholder: 'Qty', maxLength: 30 });
+    const save = el('button', { textContent: 'Save' });
+    const cancel = el('button', { className: 'ghost', textContent: 'Cancel' });
+
+    const done = () => { editingId = null; refresh(); };
+    save.onclick = async () => {
+      if (!name.value.trim()) return name.focus();
+      editingId = null;
+      await update(item, { name: name.value, quantity: qty.value });
+    };
+    cancel.onclick = done;
+    for (const input of [name, qty]) {
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') save.click();
+        if (e.key === 'Escape') done();
+      };
+    }
+    setTimeout(() => name.focus(), 0);
+    return el('li', { className: 'editing' }, name, qty, save, cancel);
+  }
+
+  async function update(item, changes) {
+    try {
+      const updated = await api('PUT', '/' + item.id, changes);
+      items = items.map((i) => (i.id === item.id ? updated : i));
+      showError(null);
+    } catch (e) { showError(e); }
+    render();
+  }
+
+  async function remove(item) {
+    try {
+      await api('DELETE', '/' + item.id);
+      items = items.filter((i) => i.id !== item.id);
+      showError(null);
+    } catch (e) { showError(e); }
+    render();
+  }
+
+  document.getElementById('addForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('newName');
+    const qty = document.getElementById('newQty');
+    try {
+      const item = await api('POST', '', { name: name.value, quantity: qty.value });
+      items.push(item);
+      name.value = qty.value = '';
+      name.focus();
+      showError(null);
+    } catch (err) { showError(err); }
+    render();
+  };
+
+  document.getElementById('clearBought').onclick = async () => {
+    try { items = await api('DELETE'); showError(null); } catch (e) { showError(e); }
+    render();
+  };
+
+  refresh();
+  setInterval(refresh, 5000); // pick up changes other people make
+</script>
+</body>
+</html>
