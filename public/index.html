@@ -51,6 +51,15 @@
     .legend { margin: 0 0 8px; color: var(--muted); font-size: .9rem; }
     .empty { padding: 24px; text-align: center; color: var(--muted); border-top: 0; display: block; }
     footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
+    dialog {
+      border: 1px solid var(--line); border-radius: 12px; padding: 0; max-width: 340px; width: calc(100% - 32px);
+      background: var(--card); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.2);
+    }
+    dialog::backdrop { background: rgba(0,0,0,.4); }
+    dialog form { padding: 20px; }
+    dialog p { margin: 0 0 20px; word-break: break-word; }
+    dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    button.danger { background: var(--danger); }
     .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
   </style>
 </head>
@@ -73,6 +82,16 @@
   </footer>
   <p class="error" id="error"></p>
 </main>
+
+<dialog id="confirmDelete">
+  <form method="dialog">
+    <p>Remove <strong id="deleteName"></strong> from the list?</p>
+    <div class="actions">
+      <button value="cancel" class="ghost" autofocus>Cancel</button>
+      <button value="ok" class="danger">Remove</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
   const listEl = document.getElementById('list');
@@ -137,7 +156,7 @@
 
     const del = el('button', { className: 'ghost del', textContent: '✕', title: 'Remove' });
     del.setAttribute('aria-label', 'Remove ' + item.name);
-    del.onclick = () => remove(item);
+    del.onclick = () => confirmRemove(item);
 
     return el('li', {}, label, edit, del);
   }
@@ -173,6 +192,16 @@
       showError(null);
     } catch (e) { showError(e); }
     render();
+  }
+
+  // Ask before removing. Cancel, Esc or a click outside the box keeps the item.
+  const confirmDialog = document.getElementById('confirmDelete');
+  confirmDialog.onclick = (e) => { if (e.target === confirmDialog) confirmDialog.close(); };
+  function confirmRemove(item) {
+    document.getElementById('deleteName').textContent = item.name;
+    confirmDialog.returnValue = '';
+    confirmDialog.onclose = () => { if (confirmDialog.returnValue === 'ok') remove(item); };
+    confirmDialog.showModal();
   }
 
   async function remove(item) {
