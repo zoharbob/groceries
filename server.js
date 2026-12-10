@@ -9,6 +9,14 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'groceries.json');
 const INDEX = path.join(__dirname, 'public', 'index.html');
 
+// When set (e.g. 2026-12-10T18:30:00+02:00), the list stops accepting changes at that moment.
+const CLOSES_AT = process.env.CLOSES_AT ? new Date(process.env.CLOSES_AT) : null;
+if (CLOSES_AT && Number.isNaN(CLOSES_AT.getTime())) {
+  console.error(`CLOSES_AT is not a valid date: ${process.env.CLOSES_AT}`);
+  process.exit(1);
+}
+const isClosed = () => Boolean(CLOSES_AT) && Date.now() >= CLOSES_AT.getTime();
+
 function load() {
   try {
     const items = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
@@ -85,6 +93,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return fs.createReadStream(INDEX).pipe(res);
   }
+  if (req.method === 'GET' && url.pathname === '/api/status') {
+    return send(res, 200, {
+      closesAt: CLOSES_AT ? CLOSES_AT.toISOString() : null,
+      closed: isClosed(),
+      now: new Date().toISOString(),
+    });
+  }
   if (!match) return send(res, 404, { error: 'Not found' });
 
   const id = match[1];
@@ -96,6 +111,8 @@ const server = http.createServer(async (req, res) => {
   const items = load();
 
   if (!id && req.method === 'GET') return send(res, 200, items);
+
+  if (isClosed()) return send(res, 403, { error: 'The list is closed' });
 
   if (!id && req.method === 'POST') {
     const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: 1 });
@@ -132,5 +149,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Shopping list running at http://localhost:${PORT}`);
   console.log(`Saving to ${DATA_FILE}`);
+  console.log(CLOSES_AT ? `List closes at ${timeFormat.format(CLOSES_AT)}` : 'List never closes');
   console.log(`Change log times are in ${LOG_TIMEZONE}`);
 });

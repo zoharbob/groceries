@@ -13,6 +13,7 @@
       :root { --bg: #141814; --card: #1d221d; --text: #e7ece6; --muted: #9aa69a; --line: #2f362f; --accent: #5fbf85; --danger: #f2827a; }
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
     main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
     h1 { font-size: 1.6rem; margin: 0 0 4px; }
@@ -50,12 +51,28 @@
     .empty { padding: 24px; text-align: center; color: var(--muted); border-top: 0; display: block; }
     footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
     .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
+    .banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin: 0 0 16px; padding: 12px 14px; border-radius: 10px;
+      background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text);
+    }
+    .banner .countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    .banner.soon { background: color-mix(in srgb, #d98a00 18%, transparent); }
+    .banner.soon .countdown { color: #b36b00; }
+    .banner.closed { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+    .banner.closed .countdown { color: var(--danger); }
+    body.locked .label { cursor: default; }
   </style>
 </head>
 <body>
 <main>
   <h1>Shopping list</h1>
-  <p class="sub">Tap ✎ or an item's name to edit it. Changes are saved for everyone.</p>
+  <p class="sub" id="sub">Tap ✎ or an item's name to edit it. Changes are saved for everyone.</p>
+
+  <div class="banner" id="banner" hidden>
+    <span id="bannerText"></span>
+    <span class="countdown" id="countdown"></span>
+  </div>
 
   <form class="add" id="addForm">
     <input type="text" class="name" id="newName" placeholder="Add an item, e.g. Milk" required maxlength="100" autocomplete="off">
@@ -76,6 +93,57 @@
   const errorEl = document.getElementById('error');
   let items = [];
   let editingId = null;
+  let closesAt = null;   // Date the list closes, or null
+  let clockOffset = 0;   // server time minus this device's time
+  let locked = false;
+
+  const now = () => Date.now() + clockOffset;
+  const ilDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' });
+  const ilTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+  function closingLabel() {
+    const day = ilDate.format(closesAt) === ilDate.format(new Date(now())) ? 'today' : 'on ' + ilDate.format(closesAt);
+    return `${day} at ${ilTime.format(closesAt)}`;
+  }
+
+  function formatLeft(ms) {
+    const s = Math.ceil(ms / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return (d ? `${d}d ` : '') + (d || h ? `${h}h ` : '') + `${pad(m)}m ${pad(sec)}s`;
+  }
+
+  // Runs every second: updates the countdown and locks the page at closing time.
+  function tick() {
+    const banner = document.getElementById('banner');
+    if (!closesAt) { banner.hidden = true; return; }
+    banner.hidden = false;
+    const left = closesAt.getTime() - now();
+    const closedNow = left <= 0;
+    banner.className = 'banner' + (closedNow ? ' closed' : left < 15 * 60 * 1000 ? ' soon' : '');
+    document.getElementById('bannerText').textContent = closedNow
+      ? `🔒 The list closed ${closingLabel()}. No more changes.`
+      : `🕡 The list closes ${closingLabel()}`;
+    document.getElementById('countdown').textContent = closedNow ? 'Closed' : 'Closes in ' + formatLeft(left);
+    if (closedNow !== locked) {
+      locked = closedNow;
+      if (locked) editingId = null;
+      document.body.classList.toggle('locked', locked);
+      document.getElementById('addForm').hidden = locked;
+      document.getElementById('sub').hidden = locked;
+      render();
+    }
+  }
+
+  async function loadStatus() {
+    try {
+      const res = await fetch('/api/status');
+      const status = await res.json();
+      closesAt = status.closesAt ? new Date(status.closesAt) : null;
+      clockOffset = new Date(status.now).getTime() - Date.now();
+      tick();
+    } catch { /* keep the last known status */ }
+  }
 
   async function api(method, path = '', body) {
     const res = await fetch('/api/items' + path, {
@@ -95,6 +163,7 @@
   }
 
   async function refresh() {
+    loadStatus();
     if (editingId) return; // don't overwrite what someone is typing
     try {
       items = await api('GET');
@@ -112,7 +181,7 @@
   function render() {
     listEl.replaceChildren();
     if (!items.length) {
-      listEl.append(el('li', { className: 'empty', textContent: 'The list is empty. Add something above.' }));
+      listEl.append(el('li', { className: 'empty', textContent: locked ? 'The list is empty.' : 'The list is empty. Add something above.' }));
     }
     for (const item of items) listEl.append(item.id === editingId ? editRow(item) : viewRow(item));
 
@@ -121,9 +190,10 @@
   }
 
   function viewRow(item) {
-    const label = el('div', { className: 'label', title: 'Click to edit' },
+    const label = el('div', { className: 'label', title: locked ? '' : 'Click to edit' },
       el('span', { className: 'n', textContent: item.name }),
       el('span', { className: 'q', textContent: '× ' + item.quantity, title: 'Quantity' }));
+    if (locked) return el('li', {}, label);
     label.onclick = () => { editingId = item.id; render(); };
 
     const edit = el('button', { className: 'ghost edit', title: 'Edit' });
@@ -196,6 +266,7 @@
   };
 
   refresh();
+  setInterval(tick, 1000);
   setInterval(refresh, 5000); // pick up changes other people make
 </script>
 </body>

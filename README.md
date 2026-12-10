@@ -36,6 +36,7 @@ On Railway, these appear in the service's deploy logs.
 - `PORT`: the port to listen on (default `3000`)
 - `DATA_FILE`: where to save the list (default `groceries.json`)
 - `LOG_TIMEZONE`: time zone for the change log (default `Asia/Jerusalem`)
+- `CLOSES_AT`: when the list closes for good, e.g. `2026-12-10T18:30:00+02:00`. The page shows a countdown, and after that time nobody can add, edit or remove items. Leave it unset to keep the list open.
 
 ## The JSON file
 
