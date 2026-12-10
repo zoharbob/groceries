@@ -26,8 +26,10 @@ The page checks for other people's changes every 5 seconds.
 
 ```json
 [
-  { "id": "…", "name": "Milk", "quantity": "2 L" }
+  { "id": "…", "name": "Milk", "quantity": 2 }
 ]
 ```
+
+`quantity` is a whole number from 1 to 999 (default 1).
 
 You can edit this file by hand while the server is running; the server reads it fresh on every request.

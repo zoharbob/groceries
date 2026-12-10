@@ -18,11 +18,11 @@
     h1 { font-size: 1.6rem; margin: 0 0 4px; }
     .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
     form.add { display: flex; gap: 8px; margin-bottom: 16px; }
-    input[type=text] {
+    input[type=text], input[type=number] {
       font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
       border-radius: 8px; padding: 10px 12px; min-width: 0;
     }
-    input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    input[type=text]:focus, input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
     .add .name { flex: 1; }
     .add .qty { width: 90px; }
     button {
@@ -46,7 +46,7 @@
     }
     li.editing .name { flex: 1; }
     li.editing .qty { width: 80px; }
-    li input[type=text] { padding: 6px 8px; }
+    li input[type=text], li input[type=number] { padding: 6px 8px; }
     .empty { padding: 24px; text-align: center; color: var(--muted); border-top: 0; display: block; }
     footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
     .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
@@ -59,7 +59,7 @@
 
   <form class="add" id="addForm">
     <input type="text" class="name" id="newName" placeholder="Add an item, e.g. Milk" required maxlength="100" autocomplete="off">
-    <input type="text" class="qty" id="newQty" placeholder="Qty" maxlength="30" autocomplete="off">
+    <input type="number" class="qty" id="newQty" value="1" min="1" max="999" step="1" inputmode="numeric" aria-label="Quantity">
     <button type="submit">Add</button>
   </form>
 
@@ -123,7 +123,7 @@
   function viewRow(item) {
     const label = el('div', { className: 'label', title: 'Click to edit' },
       el('span', { className: 'n', textContent: item.name }),
-      item.quantity ? el('span', { className: 'q', textContent: /^\d+$/.test(item.quantity) ? '× ' + item.quantity : item.quantity, title: 'Quantity' }) : '');
+      el('span', { className: 'q', textContent: '× ' + item.quantity, title: 'Quantity' }));
     label.onclick = () => { editingId = item.id; render(); };
 
     const edit = el('button', { className: 'ghost edit', title: 'Edit' });
@@ -140,7 +140,8 @@
 
   function editRow(item) {
     const name = el('input', { type: 'text', className: 'name', value: item.name, maxLength: 100 });
-    const qty = el('input', { type: 'text', className: 'qty', value: item.quantity || '', placeholder: 'Qty', maxLength: 30 });
+    const qty = el('input', { type: 'number', className: 'qty', value: item.quantity, min: 1, max: 999, step: 1, inputMode: 'numeric' });
+    qty.setAttribute('aria-label', 'Quantity');
     const save = el('button', { textContent: 'Save' });
     const cancel = el('button', { className: 'ghost', textContent: 'Cancel' });
 
@@ -186,7 +187,8 @@
     try {
       const item = await api('POST', '', { name: name.value, quantity: qty.value });
       items.push(item);
-      name.value = qty.value = '';
+      name.value = '';
+      qty.value = 1;
       name.focus();
       showError(null);
     } catch (err) { showError(err); }

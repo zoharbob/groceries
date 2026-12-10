@@ -12,10 +12,19 @@ const INDEX = path.join(__dirname, 'public', 'index.html');
 function load() {
   try {
     const items = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    return Array.isArray(items) ? items : [];
+    // Normalize older entries: numeric quantity, no leftover fields.
+    return Array.isArray(items)
+      ? items.map((i) => ({ id: i.id, name: i.name, quantity: toQuantity(i.quantity) }))
+      : [];
   } catch {
     return [];
   }
+}
+
+// Quantity is a whole number from 1 to 999; anything else becomes 1.
+function toQuantity(value) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, 999) : 1;
 }
 
 function save(items) {
@@ -28,7 +37,7 @@ function save(items) {
 function clean(input, existing = {}) {
   const item = { ...existing };
   if (input.name !== undefined) item.name = String(input.name).trim().slice(0, 100);
-  if (input.quantity !== undefined) item.quantity = String(input.quantity).trim().slice(0, 30);
+  if (input.quantity !== undefined) item.quantity = toQuantity(input.quantity);
   return item;
 }
 
@@ -72,7 +81,7 @@ const server = http.createServer(async (req, res) => {
   if (!id && req.method === 'GET') return send(res, 200, items);
 
   if (!id && req.method === 'POST') {
-    const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: '' });
+    const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: 1 });
     if (!item.name) return send(res, 400, { error: 'Name is required' });
     items.push(item);
     save(items);
