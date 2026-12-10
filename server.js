@@ -29,7 +29,6 @@ function clean(input, existing = {}) {
   const item = { ...existing };
   if (input.name !== undefined) item.name = String(input.name).trim().slice(0, 100);
   if (input.quantity !== undefined) item.quantity = String(input.quantity).trim().slice(0, 30);
-  if (input.bought !== undefined) item.bought = Boolean(input.bought);
   return item;
 }
 
@@ -73,18 +72,11 @@ const server = http.createServer(async (req, res) => {
   if (!id && req.method === 'GET') return send(res, 200, items);
 
   if (!id && req.method === 'POST') {
-    const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: '', bought: false });
+    const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: '' });
     if (!item.name) return send(res, 400, { error: 'Name is required' });
     items.push(item);
     save(items);
     return send(res, 201, item);
-  }
-
-  if (!id && req.method === 'DELETE') {
-    // Clear all bought items.
-    const remaining = items.filter((i) => !i.bought);
-    save(remaining);
-    return send(res, 200, remaining);
   }
 
   const index = items.findIndex((i) => i.id === id);

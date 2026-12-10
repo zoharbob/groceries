@@ -1,6 +1,6 @@
 # Shopping list
 
-A small shared grocery list. Everyone who opens the page sees the same list and can add, edit, check off or remove items. The list is saved in `groceries.json`.
+A small shared grocery list. Everyone who opens the page sees the same list and can add, edit or remove items. The list is saved in `groceries.json`.
 
 ## Run it
 
@@ -12,10 +12,8 @@ node server.js
 
 Then open http://localhost:3000. Other people on your network can use `http://<your-ip>:3000`.
 
-- Click an item's name to edit it. Press Enter to save or Esc to cancel.
-- Tick the checkbox once you've bought something.
+- Click the pencil or an item's name to edit it. Press Enter to save or Esc to cancel.
 - Click ✕ to remove an item.
-- "Clear bought items" removes everything that is ticked.
 
 The page checks for other people's changes every 5 seconds.
 
@@ -28,7 +26,7 @@ The page checks for other people's changes every 5 seconds.
 
 ```json
 [
-  { "id": "…", "name": "Milk", "quantity": "2 L", "bought": false }
+  { "id": "…", "name": "Milk", "quantity": "2 L" }
 ]
 ```
 
