@@ -47,6 +47,8 @@
     li.editing .name { flex: 1; }
     li.editing .qty { width: 80px; }
     li input[type=text], li input[type=number] { padding: 6px 8px; }
+    .warn { flex: none; cursor: help; }
+    .legend { margin: 12px 0 0; color: var(--muted); font-size: .9rem; }
     .empty { padding: 24px; text-align: center; color: var(--muted); border-top: 0; display: block; }
     footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
     .error { color: var(--danger); min-height: 1.4em; font-size: .9rem; }
@@ -68,6 +70,7 @@
   <footer>
     <span id="count"></span>
   </footer>
+  <p class="legend"><span aria-hidden="true">⚠️</span> = item is missing</p>
   <p class="error" id="error"></p>
 </main>
 
@@ -122,6 +125,7 @@
 
   function viewRow(item) {
     const label = el('div', { className: 'label', title: 'Click to edit' },
+      ...(item.missing ? [el('span', { className: 'warn', textContent: '⚠️', title: 'Missing', role: 'img', ariaLabel: 'Missing' })] : []),
       el('span', { className: 'n', textContent: item.name }),
       el('span', { className: 'q', textContent: '× ' + item.quantity, title: 'Quantity' }));
     label.onclick = () => { editingId = item.id; render(); };

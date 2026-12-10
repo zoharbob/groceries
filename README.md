@@ -47,4 +47,12 @@ On Railway, these appear in the service's deploy logs.
 
 `quantity` is a whole number from 1 to 999 (default 1).
 
+To mark an item as missing, add `"missing": true` to it by hand. The page shows ⚠️ next to it:
+
+```json
+{ "id": "…", "name": "Milk", "quantity": 2, "missing": true }
+```
+
+Remove the field (or set it to `false`) to clear the warning. Editing the item on the page keeps the flag.
+
 You can edit this file by hand while the server is running; the server reads it fresh on every request.

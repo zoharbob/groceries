@@ -13,8 +13,12 @@ function load() {
   try {
     const items = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     // Normalize older entries: numeric quantity, no leftover fields.
+    // `missing: true` (set by hand in the JSON) is kept and shows a warning icon.
     return Array.isArray(items)
-      ? items.map((i) => ({ id: i.id, name: i.name, quantity: toQuantity(i.quantity) }))
+      ? items.map((i) => ({
+          id: i.id, name: i.name, quantity: toQuantity(i.quantity),
+          ...(i.missing === true ? { missing: true } : {}),
+        }))
       : [];
   } catch {
     return [];
