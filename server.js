@@ -21,8 +21,12 @@ function load() {
   try {
     const items = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     // Normalize older entries: numeric quantity, no leftover fields.
+    // `missing: true` (set by hand in the JSON) is kept and shows a warning icon.
     return Array.isArray(items)
-      ? items.map((i) => ({ id: i.id, name: i.name, quantity: toQuantity(i.quantity) }))
+      ? items.map((i) => ({
+          id: i.id, name: i.name, quantity: toQuantity(i.quantity),
+          ...(i.missing === true ? { missing: true } : {}),
+        }))
       : [];
   } catch {
     return [];
@@ -113,6 +117,26 @@ const server = http.createServer(async (req, res) => {
   if (!id && req.method === 'GET') return send(res, 200, items);
 
   if (isClosed()) return send(res, 403, { error: 'The list is closed' });
+
+  // Replace the whole list, e.g. to paste in a hand-edited JSON file.
+  // Body: an array of { id?, name, quantity?, missing? }. Missing ids are generated.
+  if (!id && req.method === 'PUT') {
+    if (!Array.isArray(body)) return send(res, 400, { error: 'Body must be a JSON array' });
+    const next = [];
+    for (const input of body) {
+      if (!input || typeof input !== 'object') return send(res, 400, { error: 'Each item must be an object' });
+      const item = clean(input, {
+        id: typeof input.id === 'string' && /^[\w-]+$/.test(input.id) ? input.id : crypto.randomUUID(),
+        name: '', quantity: 1,
+      });
+      if (!item.name) return send(res, 400, { error: 'Every item needs a name' });
+      if (input.missing === true) item.missing = true;
+      next.push(item);
+    }
+    logChange('REPLACED', `${items.length} items`, `${next.length} items`);
+    save(next);
+    return send(res, 200, next);
+  }
 
   if (!id && req.method === 'POST') {
     const item = clean(body, { id: crypto.randomUUID(), name: '', quantity: 1 });
